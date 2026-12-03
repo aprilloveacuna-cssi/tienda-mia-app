@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, RotateCcw, Trash } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import SlidePanel from '../components/SlidePanel'
 import StatusChip from '../components/StatusChip'
@@ -231,6 +232,10 @@ export default function ReturnsWaste() {
     setSaving(false)
     setPanelOpen(false)
     loadAll()
+    logActivity('Returns & Waste', 'return_saved', `${returnType} return ${ret.return_number}: ${qty} ${selectedProduct?.unit ?? ''} ${selectedProduct?.name ?? ''}`.replace(/\s+/g, ' ').trim(), {
+      refDate: ret.return_date,
+      details: { return_number: ret.return_number, type: returnType, product: selectedProduct?.name ?? null, quantity: qty },
+    })
   }
 
   async function handleSaveWaste(e) {
@@ -283,6 +288,10 @@ export default function ReturnsWaste() {
     setSaving(false)
     setPanelOpen(false)
     loadAll()
+    logActivity('Returns & Waste', 'waste_saved', `Logged waste ${w.waste_number}: ${qty} ${selectedProduct?.unit ?? ''} ${selectedProduct?.name ?? ''}`.replace(/\s+/g, ' ').trim(), {
+      refDate: w.waste_date,
+      details: { waste_number: w.waste_number, product: selectedProduct?.name ?? null, quantity: qty, reason },
+    })
   }
 
   async function voidWaste(w) {
@@ -327,6 +336,10 @@ export default function ReturnsWaste() {
       return
     }
     loadAll()
+    logActivity('Returns & Waste', 'waste_voided', `Voided waste ${w.waste_number}`, {
+      refDate: w.waste_date,
+      details: { waste_number: w.waste_number },
+    })
   }
 
   return (

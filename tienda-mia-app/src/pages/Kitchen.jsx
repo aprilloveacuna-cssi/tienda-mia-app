@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2, Check, FileDown, Upload, Pencil, Archive } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { resolveProductByCode } from '../lib/productMatch'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import SlidePanel from '../components/SlidePanel'
@@ -391,6 +392,10 @@ export default function Kitchen() {
       setMarketExpenseError(error.message)
       return
     }
+    logActivity('Kitchen', 'market_expense_saved', `Logged kitchen market expense ₱${Number(marketExpenseForm.amount).toFixed(2)} for ${marketExpenseForm.week_start} to ${marketExpenseForm.week_end}`, {
+      refDate: marketExpenseForm.week_end,
+      details: { week_start: marketExpenseForm.week_start, week_end: marketExpenseForm.week_end, amount: Number(marketExpenseForm.amount) },
+    })
     setMarketExpenseForm({ week_start: '', week_end: '', amount: '', notes: '' })
     loadMarketExpenses()
   }
@@ -1046,6 +1051,11 @@ export default function Kitchen() {
       }
     }
 
+    const weeklyDates = Object.keys(byDate).sort()
+    logActivity('Kitchen', 'weekly_purchases_posted', `Posted weekly kitchen purchases, ${weeklyPurchaseLines.length} line${weeklyPurchaseLines.length === 1 ? '' : 's'} (${weeklyDates[0]}${weeklyDates.length > 1 ? ` to ${weeklyDates[weeklyDates.length - 1]}` : ''})`, {
+      refDate: weeklyDates[weeklyDates.length - 1],
+      details: { lines: weeklyPurchaseLines.length, dates: weeklyDates },
+    })
     setWeeklyPurchaseSaving(false)
     setWeeklyPurchaseLines([])
     loadAll()
@@ -1385,6 +1395,10 @@ export default function Kitchen() {
       await supabase.from('products').update({ current_cost: line.unit_cost }).eq('id', line.product_id)
     }
 
+    logActivity('Kitchen', 'daily_meals_saved', `Logged ${dailyMealLines.length} daily meal item${dailyMealLines.length === 1 ? '' : 's'} for ${dailyMealsDate}`, {
+      refDate: dailyMealsDate,
+      details: { items: dailyMealLines.length },
+    })
     setDailyMealsSaving(false)
     setDailyMealLines([])
     setDailyMealsDate(today())
@@ -1418,6 +1432,10 @@ export default function Kitchen() {
       setLeftoverError(error.message)
       return
     }
+    logActivity('Kitchen', 'leftover_saved', `Logged daily leftover for ${leftoverForm.leftover_date}`, {
+      refDate: leftoverForm.leftover_date,
+      details: { quantity: Number(leftoverForm.quantity) },
+    })
     setLeftoverForm({ product_id: '', quantity: '', leftover_date: today(), notes: '' })
     loadAll()
   }

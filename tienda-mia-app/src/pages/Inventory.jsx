@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2, Download } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import StatusChip from '../components/StatusChip'
 import SortableTh from '../components/SortableTh'
@@ -398,9 +399,15 @@ export default function Inventory() {
     setSplitRows([])
     await fetchBatches(productId)
     await load()
+    logActivity('Inventory', 'batch_split', `Split batch ${batch.batch_number} into ${validRows.length} expiration date${validRows.length === 1 ? '' : 's'}`, {
+      details: { batch_number: batch.batch_number, parts: validRows.length },
+    })
   }
 
   async function handleDisposed(productId) {
+    logActivity('Inventory', 'stock_disposed', 'Disposed expired or damaged stock from Inventory', {
+      details: { product_id: productId },
+    })
     await fetchBatches(productId)
     await load()
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Upload, FileDown, Trash2, Check } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { resolveProductByCode } from '../lib/productMatch'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import SlidePanel from '../components/SlidePanel'
@@ -188,6 +189,9 @@ export default function Adjustments() {
     setNegativeStockError('')
     loadNegativeStock()
     loadAdjustments()
+    logActivity('Adjustments', 'negative_stock_fixed', `Fixed negative stock for ${row.product.name} (${row.current_stock} → ${Number(fixNewValue)})`, {
+      details: { product: row.product.name, old_value: row.current_stock, new_value: Number(fixNewValue) },
+    })
   }
 
   const filteredNegativeStockRows = negativeStockRows.filter(
@@ -223,6 +227,10 @@ export default function Adjustments() {
       return
     }
     setSelectedCount(data)
+    logActivity('Adjustments', 'count_started', `Started physical count ${data.count_number}`, {
+      refDate: data.count_date ?? null,
+      details: { count_number: data.count_number },
+    })
     setLabelDraft('')
     setCountLines([])
     setCountReason('')
@@ -286,6 +294,10 @@ export default function Adjustments() {
     await supabase.from('physical_counts').update({ status: 'completed' }).eq('id', selectedCount.id)
     setSelectedCount({ ...selectedCount, status: 'completed' })
     loadPhysicalCounts()
+    logActivity('Adjustments', 'count_completed', `Completed physical count ${selectedCount.count_number}${selectedCount.label ? ` (${selectedCount.label})` : ''}`, {
+      refDate: selectedCount.count_date ?? null,
+      details: { count_number: selectedCount.count_number },
+    })
   }
 
   async function touchCountUpdatedAt() {
@@ -473,6 +485,10 @@ export default function Adjustments() {
     }
     setPanelOpen(false)
     loadAdjustments()
+    const adjProduct = products.find((p) => p.id === productId)
+    logActivity('Adjustments', 'adjustment_saved', `${adjustmentType} adjustment for ${adjProduct?.name ?? 'an item'} (${oldValue} → ${Number(newValue)})`, {
+      details: { product: adjProduct?.name ?? null, type: adjustmentType, old_value: oldValue, new_value: Number(newValue) },
+    })
   }
 
   const selectedProduct = products.find((p) => p.id === productId)
@@ -673,6 +689,10 @@ export default function Adjustments() {
 
         setCountImportSkipped(skipped)
         setCountError('')
+        logActivity('Adjustments', 'count_imported', `Imported count sheet into ${selectedCount.count_number}: ${newLines.length} new, ${updatedLines.length} updated, ${skipped.length} skipped`, {
+          refDate: selectedCount.count_date ?? null,
+          details: { count_number: selectedCount.count_number, file: file.name, new_lines: newLines.length, updated: updatedLines.length, skipped: skipped.length },
+        })
         await loadCountLines(selectedCount.id)
         touchCountUpdatedAt()
         loadPhysicalCounts()
@@ -715,6 +735,10 @@ export default function Adjustments() {
     await loadCountLines(selectedCount.id)
     loadAdjustments()
     loadInventoryAsOf(selectedCount.count_date)
+    logActivity('Adjustments', 'count_posted', `Posted count for ${line.product?.name ?? 'an item'} from ${selectedCount.count_number}`, {
+      refDate: selectedCount.count_date ?? null,
+      details: { count_number: selectedCount.count_number, items: 1 },
+    })
   }
 
   // Sets every item that is not on this count's list to zero (as of the count date, plus
@@ -743,6 +767,10 @@ export default function Adjustments() {
     }
     setUnlistedPosting(false)
     if (failed.length > 0) setCountError(`Set the rest to zero, but failed for: ${failed.join('; ')}`)
+    logActivity('Adjustments', 'count_unlisted_zeroed', `Set ${toZero.length - failed.length} unlisted item${toZero.length - failed.length === 1 ? '' : 's'} to zero from ${selectedCount.count_number}`, {
+      refDate: selectedCount.count_date ?? null,
+      details: { count_number: selectedCount.count_number, items: toZero.length - failed.length, failed: failed.length },
+    })
     await loadCountLines(selectedCount.id)
     loadAdjustments()
     loadInventoryAsOf(selectedCount.count_date)
@@ -770,6 +798,10 @@ export default function Adjustments() {
     }
     setCountPosting(false)
     if (failed.length > 0) setCountError(`Posted the rest, but failed for: ${failed.join('; ')}`)
+    logActivity('Adjustments', 'count_posted', `Posted ${toPost.length - failed.length} count adjustment${toPost.length - failed.length === 1 ? '' : 's'} from ${selectedCount.count_number}`, {
+      refDate: selectedCount.count_date ?? null,
+      details: { count_number: selectedCount.count_number, items: toPost.length - failed.length, failed: failed.length },
+    })
     await loadCountLines(selectedCount.id)
     loadAdjustments()
     loadInventoryAsOf(selectedCount.count_date)

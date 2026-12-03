@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Download, Printer, ArrowLeft, Pencil, X, Archive, RotateCcw } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import ProductPicker from '../components/ProductPicker'
 import SearchBar from '../components/SearchBar'
@@ -83,6 +84,9 @@ export default function PurchaseList() {
     setLineForm(EMPTY_LINE_FORM)
     setEditingLineId(null)
     loadLists()
+    logActivity('Purchase Lists', 'purchase_list_created', `Started purchase list ${data.list_number}`, {
+      details: { list_number: data.list_number },
+    })
   }
 
   async function openExisting(list) {
@@ -174,6 +178,9 @@ export default function PurchaseList() {
     setEditingLineId(null)
     await loadLines(selected.id)
     loadLists()
+    logActivity('Purchase Lists', 'purchase_list_edited', `Drafted purchase list ${selected.list_number}${selected.label ? ` (${selected.label})` : ''}`, {
+      details: { list_number: selected.list_number, label: selected.label, edited_line: Boolean(editingLineId) },
+    })
   }
 
   async function removeLine(lineId) {

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2, Check, Ban, AlertTriangle, Upload, FileDown, Pencil } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import SlidePanel from '../components/SlidePanel'
 import StatusChip from '../components/StatusChip'
@@ -409,6 +410,9 @@ export default function Sales() {
   // prior sale gets completed.
   const [dateImportQueue, setDateImportQueue] = useState([])
   const [dateImportQueueTotal, setDateImportQueueTotal] = useState(0)
+  // True once the sale being entered came from an imported file (POS report or
+  // CSV) — only used to word the activity log line.
+  const importedSaleRef = useRef(false)
   const [importPanelOpen, setImportPanelOpen] = useState(false)
   const [importPreviewValid, setImportPreviewValid] = useState([])
   const [importPreviewSkipped, setImportPreviewSkipped] = useState([])
@@ -640,6 +644,7 @@ export default function Sales() {
 
   function openNewPrefilled(header, reimport) {
     setMode('new')
+    importedSaleRef.current = false
     setReimportContext(reimport)
     setHeaderForm(header)
     setPendingLines([])
@@ -1337,6 +1342,7 @@ export default function Sales() {
   // runs the exact same matching, price-mismatch, and stock-check pipeline
   // either way. Only how `rows` gets built differs between the two formats.
   async function processSalesImportRows(rows, saleDateOverride) {
+    importedSaleRef.current = true
     // Accepts an explicit date because startDateGroupImport calls setHeaderForm
     // and this in the same tick — React state wouldn't reflect the new date
     // yet, so isBackfillSale (component-level, from headerForm) would still
@@ -2502,6 +2508,22 @@ export default function Sales() {
 
     setSaving(false)
     loadSales()
+    logActivity(
+      'Sales',
+      importedSaleRef.current ? 'sales_imported' : 'sale_posted',
+      `${importedSaleRef.current ? (reimportContext ? 'Reimported' : 'Imported') : 'Entered'} sales for ${headerForm.sale_date}${headerForm.pos_terminal.trim() ? ` (POS ${headerForm.pos_terminal.trim()})` : ''}: ${sale.sale_number}, ${pendingLines.length} line${pendingLines.length === 1 ? '' : 's'}, ₱${Number(runningTotal).toFixed(2)}`,
+      {
+        refDate: headerForm.sale_date,
+        details: {
+          sale_number: sale.sale_number,
+          terminal: headerForm.pos_terminal.trim() || null,
+          lines: pendingLines.length,
+          total: Number(runningTotal),
+          imported: importedSaleRef.current,
+          reimport: Boolean(reimportContext),
+        },
+      }
+    )
 
     if (dateImportQueue.length > 0) {
       const [next, ...rest] = dateImportQueue
@@ -2629,6 +2651,9 @@ export default function Sales() {
       const updated = await performVoid(viewedSale, viewedLines)
       setViewedSale(updated)
       loadSales()
+      logActivity('Sales', 'sale_voided', `Voided sale ${viewedSale.sale_number}`, {
+        details: { sale_number: viewedSale.sale_number },
+      })
     } catch (err) {
       setErrorMsg(err.message ?? String(err))
     }
@@ -2695,6 +2720,11 @@ export default function Sales() {
     await loadSales()
     setSelectedSaleIds([])
     setBulkVoidBusy(false)
+    if (done > 0) {
+      logActivity('Sales', 'sale_voided', `Voided ${done} sale${done === 1 ? '' : 's'}`, {
+        details: { voided: done, failed: failed.length },
+      })
+    }
     setBulkVoidMsg(
       `Voided ${done} of ${targets.length} sale${targets.length === 1 ? '' : 's'}.` +
         (failed.length > 0 ? ` Couldn't void: ${failed.join('; ')}. Those are still posted — you can tick them and try again.` : '')

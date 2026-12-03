@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2, Send, Ban, Upload, FileDown, Pencil, X } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { logActivity } from '../lib/activityLog'
 import { resolveProductByCode } from '../lib/productMatch'
 import { fetchAllRows } from '../lib/fetchAllRows'
 import SlidePanel from '../components/SlidePanel'
@@ -230,6 +231,10 @@ export default function Purchases() {
     setSelected(data)
     setLines([])
     loadPurchases()
+    logActivity('Purchases', 'purchase_drafted', `Drafted purchase ${data.purchase_number}${data.supplier ? ` (${data.supplier})` : ''}`, {
+      refDate: data.purchase_date,
+      details: { purchase_number: data.purchase_number, supplier: data.supplier },
+    })
   }
 
   async function handleAddLine(e) {
@@ -411,6 +416,12 @@ export default function Purchases() {
     }
     setLineImporting(false)
     setLineImportResult({ inserted, failed })
+    if (inserted > 0) {
+      logActivity('Purchases', 'purchase_lines_imported', `Imported ${inserted} line${inserted === 1 ? '' : 's'} into purchase ${selected.purchase_number}`, {
+        refDate: selected.purchase_date,
+        details: { purchase_number: selected.purchase_number, inserted, failed: failed.length },
+      })
+    }
     await loadLines(selected.id)
   }
 
@@ -507,6 +518,10 @@ export default function Purchases() {
     setSelected(data)
     loadPurchases()
     loadLines(selected.id)
+    logActivity('Purchases', 'purchase_posted', `Posted purchase ${data.purchase_number}${data.supplier ? ` (${data.supplier})` : ''}, ${lines.length} line${lines.length === 1 ? '' : 's'}`, {
+      refDate: data.purchase_date,
+      details: { purchase_number: data.purchase_number, supplier: data.supplier, lines: lines.length, total_cost: runningTotal },
+    })
   }
 
   async function voidPurchase() {
@@ -527,6 +542,10 @@ export default function Purchases() {
     }
     setSelected(data)
     loadPurchases()
+    logActivity('Purchases', 'purchase_voided', `Voided purchase ${data.purchase_number}`, {
+      refDate: data.purchase_date,
+      details: { purchase_number: data.purchase_number },
+    })
   }
 
   async function deleteDraft() {
@@ -552,6 +571,10 @@ export default function Purchases() {
     }
     setPanelOpen(false)
     loadPurchases()
+    logActivity('Purchases', 'purchase_draft_deleted', `Deleted draft purchase ${selected.purchase_number}`, {
+      refDate: selected.purchase_date,
+      details: { purchase_number: selected.purchase_number },
+    })
   }
 
   const isDraft = selected?.status === 'draft'
